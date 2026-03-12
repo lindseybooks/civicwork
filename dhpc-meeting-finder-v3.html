@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DHPC Meeting Finder</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Georgia, serif; background: #F4F9F4; min-height: 100vh; }
+header { background: #1B4332; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.label { font-size: 10px; color: #74C69D; font-family: monospace; letter-spacing: .15em; margin-bottom: 3px; }
+header h1 { font-size: 17px; color: #fff; font-weight: 700; }
+.dates { font-size: 11px; color: #74C69D; font-family: monospace; opacity: .8; margin-top: 2px; }
+.avatars { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; font-family: monospace; font-weight: bold; opacity: .35; transition: opacity .2s; }
+.avatar.done { opacity: 1; }
+.refresh-btn { background: none; border: none; color: #74C69D; cursor: pointer; font-size: 18px; padding: 0 4px; }
+main { max-width: 960px; margin: 0 auto; padding: 28px 20px; }
+.error-bar { background: #fdecea; border: 1px solid #f5c6cb; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; color: #c0392b; font-size: 12px; font-family: monospace; }
+.success-bar { background: #e8f5e9; border: 1px solid #c8e6c9; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; color: #2D6A4F; font-size: 12px; font-family: monospace; }
+h2 { color: #1B4332; font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.subtitle { color: #6B7C6B; font-size: 13px; margin-bottom: 24px; }
+.member-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+.member-btn { padding: 16px 20px; background: #fff; border: 1.5px solid #D4E6D4; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 14px; box-shadow: 0 1px 3px rgba(0,60,0,.05); text-align: left; transition: box-shadow .15s; width: 100%; }
+.member-btn:hover { box-shadow: 0 3px 10px rgba(45,106,79,.12); }
+.member-avatar { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; font-weight: bold; font-family: monospace; flex-shrink: 0; }
+.member-name { font-weight: 700; color: #1a2e1a; font-size: 15px; }
+.member-status { font-size: 11px; color: #aaa; font-family: monospace; margin-top: 2px; }
+.chevron { color: #C8D8C8; font-size: 18px; margin-left: auto; flex-shrink: 0; }
+.results-section { border-top: 1.5px solid #D4E6D4; padding-top: 24px; }
+.results-header { color: #1B4332; font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.results-count { margin-left: 10px; font-size: 11px; color: #74C69D; font-family: monospace; font-weight: 400; }
+.waiting { color: #aaa; font-size: 13px; font-family: monospace; }
+.window-card { background: #fff; border: 2px solid #2D6A4F; border-radius: 8px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(45,106,79,.08); margin-bottom: 8px; }
+.window-day { font-size: 10px; color: #6B7C6B; font-family: monospace; letter-spacing: .1em; margin-bottom: 3px; }
+.window-time { font-size: 20px; font-weight: 700; color: #1B4332; }
+.window-dur { font-size: 11px; color: #74C69D; font-family: monospace; margin-top: 3px; }
+.window-badge { width: 46px; height: 46px; border-radius: 50%; background: #1B4332; display: flex; align-items: center; justify-content: center; flex-direction: column; color: #74C69D; font-family: monospace; font-size: 9px; font-weight: bold; text-align: center; line-height: 1.4; flex-shrink: 0; }
+.back-btn { background: none; border: none; color: #40916C; font-family: monospace; font-size: 12px; cursor: pointer; margin-bottom: 18px; padding: 0; letter-spacing: .06em; display: block; }
+.edit-header { background: #fff; border: 1.5px solid #C8D8C8; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: center; gap: 12px; }
+.edit-name { font-weight: 700; color: #1a2e1a; font-size: 15px; }
+.edit-hint { font-size: 12px; color: #6B7C6B; margin-top: 2px; }
+.grid-wrap { background: #fff; border: 1.5px solid #D4E6D4; border-radius: 8px; padding: 18px 14px; box-shadow: 0 2px 8px rgba(0,60,0,.05); margin-bottom: 18px; overflow-x: auto; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.save-btn { padding: 12px 24px; color: #fff; border: none; border-radius: 6px; font-family: monospace; font-size: 12px; letter-spacing: .08em; cursor: pointer; font-weight: 600; }
+.save-btn:disabled { opacity: .7; cursor: default; }
+.clear-btn { padding: 12px 16px; background: none; color: #888; border: 1.5px solid #C8D8C8; border-radius: 6px; font-family: monospace; font-size: 11px; cursor: pointer; }
+.grid-outer { user-select: none; }
+.week-block { margin-bottom: 20px; }
+.month-label { font-size: 10px; color: #40916C; font-family: monospace; letter-spacing: .12em; margin-bottom: 5px; padding-left: 50px; }
+.week-row { display: flex; gap: 3px; }
+.time-col { width: 48px; flex-shrink: 0; }
+.time-label { height: 22px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font-size: 8.5px; font-family: monospace; color: #7a9a7a; }
+.day-col { flex: 1; min-width: 28px; }
+.day-header { text-align: center; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #D4E6D4; }
+.day-dname { font-size: 8.5px; font-family: monospace; color: #7a9a7a; }
+.day-dname.we { color: #74C69D; }
+.day-dnum { font-size: 13px; font-weight: 700; color: #2d4a2d; line-height: 1.2; }
+.day-dnum.we { color: #40916C; }
+.slot { height: 22px; border-radius: 2px; cursor: pointer; border-top: 1px solid rgba(0,0,0,.05); }
+.heatmap-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.heatmap-legend span { font-size: 10px; color: #aaa; font-family: monospace; }
+.swatch { width: 18px; height: 14px; border-radius: 2px; }
+.no-overlap { font-size: 12px; color: #888; font-family: monospace; margin-bottom: 14px; }
+.overlap-label { font-size: 12px; color: #40916C; font-family: monospace; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="label">DRUID HILL PARK CONSERVANCY</div>
+    <h1>Steering Committee · Meeting Finder</h1>
+    <div class="dates" id="dateRange"></div>
+  </div>
+  <div class="avatars" id="avatars"></div>
+</header>
+<main id="main"></main>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const MEMBERS = ["Jonathan Bettle","Lindsey Bond","Daniel Hindman","Davin Hong","Angela Sims"];
+const COLORS   = ["#2D6A4F","#1B4332","#40916C","#52B788","#74C69D"];
+
+// Hours only — 7am to 10pm = 15 slots
+const START_HOUR = 7;
+const END_HOUR   = 22;
+const TOTAL_SLOTS = END_HOUR - START_HOUR; // 15 one-hour slots
+const MIN_MEETING_HOURS = 4; // need 4 consecutive slots
+
+const DAYS   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+// ── DATES ─────────────────────────────────────────────────────────────────────
+function getDates() {
+  const out = [], t = new Date();
+  t.setHours(0,0,0,0);
+  for (let i = 1; i <= 31; i++) {
+    const d = new Date(t);
+    d.setDate(t.getDate() + i);
+    out.push(d);
+  }
+  return out;
+}
+const ALL_DATES = getDates();
+
+function byWeek(dates) {
+  const weeks = []; let w = [];
+  dates.forEach((d,i) => { w.push(d); if (d.getDay()===6 || i===dates.length-1) { weeks.push(w); w=[]; } });
+  return weeks;
+}
+function dk(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+// e.g. slot 0 = 7am, slot 7 = 2pm
+function slotToTime(s) {
+  const h = START_HOUR + s;
+  const ap = h >= 12 ? 'pm' : 'am';
+  const hh = h % 12 || 12;
+  return `${hh}${ap}`;
+}
+function slotRangeLabel(start, end) {
+  return `${slotToTime(start)} – ${slotToTime(end)}`;
+}
+
+function fmtDate(d) { return `${DAYS[d.getDay()]} ${MONTHS[d.getMonth()]} ${d.getDate()}`; }
+function emptyGrid() { const g = {}; ALL_DATES.forEach(d => { g[dk(d)] = Array(TOTAL_SLOTS).fill(false); }); return g; }
+function getSlots(av, key) { return (av && av[key]) ? av[key] : Array(TOTAL_SLOTS).fill(false); }
+function compress(g) { return ALL_DATES.map(d => getSlots(g, dk(d)).map(v => v?'1':'0').join('')).join('|'); }
+function decompress(str) {
+  if (!str) return null;
+  const parts = str.split('|'), g = {};
+  ALL_DATES.forEach((d,i) => {
+    const key = dk(d), chunk = parts[i] || '';
+    g[key] = Array.from({length: TOTAL_SLOTS}, (_,j) => chunk[j] === '1');
+  });
+  return g;
+}
+
+// ── STORAGE ───────────────────────────────────────────────────────────────────
+async function storageGet(key) {
+  try { const r = await window.storage.get(key, true); return r ? r.value : null; } catch { return null; }
+}
+async function storageSet(key, val) {
+  try { await window.storage.set(key, val, true); return true; } catch { return false; }
+}
+async function loadAll() {
+  const avail = [];
+  for (let i = 0; i < MEMBERS.length; i++) {
+    const v = await storageGet(`dhpc-avail-${i}`);
+    avail.push(v ? decompress(v) : null);
+  }
+  return avail;
+}
+async function saveMember(idx, grid) {
+  return storageSet(`dhpc-avail-${idx}`, compress(grid));
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let S = {
+  screen: 'pick', mi: null,
+  localGrid: emptyGrid(),
+  avail: MEMBERS.map(() => null),
+  submitted: MEMBERS.map(() => false),
+  saving: false, loading: true, error: '', success: ''
+};
+
+// ── DRAG ──────────────────────────────────────────────────────────────────────
+let dragging = false, dragMode = null;
+
+function startDrag(e, key, s) {
+  dragging = true;
+  dragMode = !getSlots(S.localGrid, key)[s];
+  setSlot(key, s, dragMode);
+  e.preventDefault();
+}
+function contDrag(e, key, s) { if (!dragging) return; setSlot(key, s, dragMode); }
+function stopDrag() { dragging = false; }
+function setSlot(key, s, v) {
+  const arr = getSlots(S.localGrid, key).slice();
+  arr[s] = v;
+  S.localGrid = {...S.localGrid, [key]: arr};
+  const el = document.querySelector(`[data-k="${key}"][data-s="${s}"]`);
+  if (el) {
+    const dow = new Date(key + 'T12:00:00').getDay();
+    const isWe = dow === 0 || dow === 6;
+    el.style.background = v ? COLORS[S.mi] : (isWe ? '#E8F0E8' : '#EEF4EE');
+  }
+}
+
+// ── OVERLAP ───────────────────────────────────────────────────────────────────
+function getWindows() {
+  const si = MEMBERS.map((_,i) => i).filter(i => S.submitted[i] && S.avail[i]);
+  if (si.length < 2) return [];
+  const wins = [];
+  ALL_DATES.forEach(date => {
+    const key = dk(date);
+    for (let st = 0; st <= TOTAL_SLOTS - MIN_MEETING_HOURS; st++) {
+      const ok = si.every(i =>
+        Array.from({length: MIN_MEETING_HOURS}, (_,j) => getSlots(S.avail[i], key)[st+j]).every(Boolean)
+      );
+      if (ok) {
+        const last = wins[wins.length-1];
+        if (last && last.key === key && last.end === st) { last.end = st + 1; }
+        else wins.push({key, date, start: st, end: st + MIN_MEETING_HOURS});
+      }
+    }
+  });
+  const merged = [];
+  wins.forEach(w => {
+    const last = merged[merged.length-1];
+    if (last && last.key === w.key && last.end >= w.start) { last.end = Math.max(last.end, w.end); }
+    else merged.push({...w});
+  });
+  return merged;
+}
+
+// ── RENDER GRID ───────────────────────────────────────────────────────────────
+function renderGrid() {
+  const weeks = byWeek(ALL_DATES);
+  let html = '';
+  weeks.forEach((week, wi) => {
+    const newMonth = week.find(d => d.getDate() === 1);
+    html += `<div class="week-block">`;
+    if (newMonth) html += `<div class="month-label">— ${MONTHS[newMonth.getMonth()]} —</div>`;
+    html += `<div class="week-row"><div class="time-col">`;
+    if (wi === 0) html += `<div style="height:36px"></div>`;
+    for (let s = 0; s < TOTAL_SLOTS; s++) {
+      html += `<div class="time-label">${slotToTime(s)}</div>`;
+    }
+    html += `</div>`;
+    week.forEach(date => {
+      const key = dk(date);
+      const sl = getSlots(S.localGrid, key);
+      const isWe = date.getDay() === 0 || date.getDay() === 6;
+      html += `<div class="day-col">
+        <div class="day-header">
+          <div class="day-dname${isWe?' we':''}">${DAYS[date.getDay()]}</div>
+          <div class="day-dnum${isWe?' we':''}">${date.getDate()}</div>
+        </div>`;
+      sl.forEach((active, s) => {
+        const bg = active ? COLORS[S.mi] : (isWe ? '#E8F0E8' : '#EEF4EE');
+        html += `<div class="slot" style="background:${bg}" data-k="${key}" data-s="${s}"
+          onmousedown="startDrag(event,'${key}',${s})"
+          onmouseenter="contDrag(event,'${key}',${s})"></div>`;
+      });
+      html += `</div>`;
+    });
+    html += `</div></div>`;
+  });
+  const outer = document.getElementById('gridOuter');
+  outer.innerHTML = html;
+  outer.onmouseup = stopDrag;
+  outer.onmouseleave = stopDrag;
+}
+
+// ── RENDER HEATMAP ────────────────────────────────────────────────────────────
+function renderHeatmap() {
+  const si = MEMBERS.map((_,i) => i).filter(i => S.submitted[i] && S.avail[i]);
+  const total = si.length;
+  if (!total) return '';
+  const weeks = byWeek(ALL_DATES);
+  let html = '<div style="overflow-x:auto">';
+  weeks.forEach((week, wi) => {
+    const newMonth = week.find(d => d.getDate() === 1);
+    html += `<div class="week-block">`;
+    if (newMonth) html += `<div class="month-label">— ${MONTHS[newMonth.getMonth()]} —</div>`;
+    html += `<div class="week-row"><div class="time-col">`;
+    if (wi === 0) html += `<div style="height:36px"></div>`;
+    for (let s = 0; s < TOTAL_SLOTS; s++) html += `<div class="time-label">${slotToTime(s)}</div>`;
+    html += `</div>`;
+    week.forEach(date => {
+      const key = dk(date);
+      const isWe = date.getDay() === 0 || date.getDay() === 6;
+      html += `<div class="day-col"><div class="day-header">
+        <div class="day-dname${isWe?' we':''}">${DAYS[date.getDay()]}</div>
+        <div class="day-dnum${isWe?' we':''}">${date.getDate()}</div>
+      </div>`;
+      for (let s = 0; s < TOTAL_SLOTS; s++) {
+        const count = si.reduce((n,i) => n + (getSlots(S.avail[i], key)[s] ? 1 : 0), 0);
+        const bg = count > 0 ? `rgba(45,106,79,${(0.12 + (count/total)*0.88).toFixed(2)})` : (isWe ? '#E8F0E8' : '#EEF4EE');
+        html += `<div class="slot" style="background:${bg}" title="${count}/${total} free at ${slotToTime(s)}"></div>`;
+      }
+      html += `</div>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `</div><div class="heatmap-legend">
+    <span>fewer</span>
+    ${[.12,.35,.57,.79,1].map(o => `<div class="swatch" style="background:rgba(45,106,79,${o})"></div>`).join('')}
+    <span>all ${total}</span>
+  </div>`;
+  return html;
+}
+
+// ── RENDER MAIN ───────────────────────────────────────────────────────────────
+function initHeader() {
+  const f = ALL_DATES[0], l = ALL_DATES[ALL_DATES.length-1];
+  document.getElementById('dateRange').textContent =
+    `${MONTHS[f.getMonth()]} ${f.getDate()} – ${MONTHS[l.getMonth()]} ${l.getDate()}, ${l.getFullYear()}`;
+}
+
+function renderAvatars() {
+  document.getElementById('avatars').innerHTML =
+    MEMBERS.map((m,i) => `<div class="avatar${S.submitted[i]?' done':''}" style="background:${COLORS[i]}" title="${m}">${m.split(' ').map(w=>w[0]).join('')}</div>`).join('') +
+    `<button class="refresh-btn" onclick="doLoad()">↻</button>`;
+}
+
+function render() {
+  renderAvatars();
+  const sc = S.submitted.filter(Boolean).length;
+  const wins = getWindows();
+  const msgs = (S.error ? `<div class="error-bar">${S.error}</div>` : '') +
+               (S.success ? `<div class="success-bar">${S.success}</div>` : '');
+
+  if (S.screen === 'pick') {
+    document.getElementById('main').innerHTML = `
+      ${msgs}
+      <h2>Who are you?</h2>
+      <p class="subtitle">Pick your name, drag to shade when you're free, and save. Everyone fills this in on their own device.</p>
+      ${S.loading ? `<div style="color:#74C69D;font-family:monospace;font-size:12px;padding:10px 0">Loading...</div>` : ''}
+      <div class="member-list">
+        ${MEMBERS.map((m,i) => `
+          <button class="member-btn" style="border-color:${S.submitted[i] ? COLORS[i] : '#D4E6D4'}" onclick="selectMember(${i})">
+            <div class="member-avatar" style="background:${COLORS[i]}">${m.split(' ').map(w=>w[0]).join('')}</div>
+            <div>
+              <div class="member-name">${m}</div>
+              <div class="member-status" style="color:${S.submitted[i] ? COLORS[i] : '#aaa'}">${S.submitted[i] ? '✓ submitted — click to update' : 'not yet submitted'}</div>
+            </div>
+            <div class="chevron">›</div>
+          </button>`).join('')}
+      </div>
+      <div class="results-section">
+        <div class="results-header">Overlap Results <span class="results-count">${sc}/5 submitted</span></div>
+        ${sc < 2
+          ? `<p class="waiting">Waiting for at least 2 people to submit...</p>`
+          : wins.length > 0
+            ? `<p class="overlap-label">✓ ${sc===5?'ALL 5':`${sc}/5`} submitted — ${wins.length} window${wins.length!==1?'s':''} with ${MIN_MEETING_HOURS}+ hours</p>
+               ${wins.map(w => `
+                <div class="window-card">
+                  <div>
+                    <div class="window-day">${fmtDate(w.date).toUpperCase()}</div>
+                    <div class="window-time">${slotRangeLabel(w.start, w.end)}</div>
+                    <div class="window-dur">${w.end - w.start}h available</div>
+                  </div>
+                  <div class="window-badge">${sc===5?'ALL':sc}<br>${sc}/5</div>
+                </div>`).join('')}`
+            : `<p class="no-overlap">No full overlap yet — heatmap shows where you're closest.</p>${renderHeatmap()}`
+        }
+      </div>`;
+  } else {
+    const m = MEMBERS[S.mi];
+    document.getElementById('main').innerHTML = `
+      ${msgs}
+      <button class="back-btn" onclick="goBack()">← BACK</button>
+      <div class="edit-header">
+        <div class="member-avatar" style="background:${COLORS[S.mi]};width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;font-weight:bold;font-family:monospace;flex-shrink:0">${m.split(' ').map(w=>w[0]).join('')}</div>
+        <div>
+          <div class="edit-name">${m}</div>
+          <div class="edit-hint">Click and drag to shade the hours you're free. Hit Save when done.</div>
+        </div>
+      </div>
+      <div class="grid-wrap"><div class="grid-outer" id="gridOuter"></div></div>
+      <div class="actions">
+        <button class="save-btn" style="background:${S.saving ? '#74C69D' : COLORS[S.mi]}" onclick="doSave()" ${S.saving?'disabled':''}>
+          ${S.saving ? 'SAVING...' : 'SAVE AVAILABILITY →'}
+        </button>
+        <button class="clear-btn" onclick="doClear()">CLEAR</button>
+      </div>`;
+    renderGrid();
+  }
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function selectMember(i) {
+  S.mi = i;
+  S.localGrid = S.avail[i] ? {...S.avail[i]} : emptyGrid();
+  S.screen = 'edit'; S.error = ''; S.success = '';
+  render();
+}
+function goBack() { S.screen = 'pick'; S.error = ''; S.success = ''; render(); }
+
+async function doLoad() {
+  S.loading = true; S.error = ''; render();
+  try {
+    const avail = await loadAll();
+    S.avail = avail;
+    S.submitted = avail.map(a => a !== null);
+  } catch(e) { S.error = 'Could not load: ' + e.message; }
+  S.loading = false; render();
+}
+
+async function doSave() {
+  S.saving = true; S.error = ''; render();
+  try {
+    await saveMember(S.mi, S.localGrid);
+    S.avail = S.avail.map((a,i) => i === S.mi ? S.localGrid : a);
+    S.submitted = S.avail.map(a => a !== null);
+    S.screen = 'pick'; S.success = '✓ Availability saved!';
+  } catch(e) { S.error = 'Save failed: ' + e.message; }
+  S.saving = false; render();
+}
+
+function doClear() {
+  if (!confirm('Clear your availability?')) return;
+  S.localGrid = emptyGrid(); render();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+initHeader(); render(); doLoad();
+</script>
+</body>
+</html>
